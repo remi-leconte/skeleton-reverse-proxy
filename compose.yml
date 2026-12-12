@@ -29,7 +29,7 @@ services:
 
 networks:
   global_proxy_network:
-    name: global_proxy_network
+    external: true
 
 volumes:
   certbot_conf:
