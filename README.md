@@ -4,7 +4,7 @@ Exemple d'un reverse proxy avec nginx qui gère les redirections vers une url de
 `projet.tld` et le préfixe des conteneurs `projet_` sont à remplacer par le domaine et le nom du projet. Avant le premier démarrage :
 - créer le réseau Docker `global_proxy_network`, commun au proxy et aux applications : `docker network create global_proxy_network` ;
 - créer `ovh.ini` (staging, ci-dessous) avec les permissions 600 : sinon Docker crée à sa place un dossier `ovh.ini` appartenant à root, à supprimer avant de créer le fichier ;
-- obtenir les deux certificats avant de démarrer nginx ou de lui appliquer cette configuration : il refuse de démarrer s'il en manque un, production comprise. Celui du staging s'obtient sans nginx (commande DNS ci-dessous) ; le premier de production aussi, avec certbot en mode autonome sur le port 80 (`docker compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone --cert-name projet.tld -d projet.tld -d www.projet.tld -d api.projet.tld`), puis passé en validation par le dossier servi par nginx une fois celui-ci démarré (`certbot reconfigure --cert-name projet.tld --webroot -w /var/www/certbot`).
+- obtenir les deux certificats avant de démarrer nginx ou de lui appliquer cette configuration : il refuse de démarrer s'il en manque un, production comprise. Celui du staging s'obtient sans nginx (commande DNS ci-dessous) ; le premier de production aussi, avec certbot en mode autonome sur le port 80 (`docker compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone --cert-name projet.tld -d projet.tld -d www.projet.tld -d api.projet.tld`), puis passé en validation par le dossier servi par nginx une fois celui-ci démarré (`docker compose exec certbot certbot reconfigure --cert-name projet.tld --webroot -w /var/www/certbot`).
 
 ## Production
 Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld` et `api.projet.tld`, validé par HTTP (dossier `certbot/www`, servi par nginx). Le conteneur `certbot` le renouvelle toutes les 12 h, et nginx relit ses certificats toutes les 6 h (`command:` du service `reverse-proxy`), sans quoi il garderait l'ancien jusqu'à son redémarrage.
@@ -32,6 +32,6 @@ docker compose run --rm --entrypoint certbot certbot certonly --dns-ovh --dns-ov
 docker compose exec certbot certbot renew --dry-run
 ```
 
-En venant d'une configuration où le certificat `projet.tld` couvrait aussi le staging, le refaire sur les seuls noms de production (`--cert-name projet.tld` avec leurs seuls `-d`) : sinon son renouvellement par HTTP échoue, les noms du staging n'étant plus servis sur le port 80.
+En venant d'une configuration où le certificat `projet.tld` couvrait aussi le staging, le refaire sur les seuls noms de production (`--cert-name projet.tld` avec leurs seuls `-d`) : sinon son renouvellement par HTTP échoue, les noms du staging pointant vers une adresse privée, injoignable pour la validation par HTTP.
 
 Avec un autre hébergeur DNS, prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`).
