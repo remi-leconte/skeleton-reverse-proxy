@@ -13,6 +13,7 @@ Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld
 Les URL du front et de l'api en environnement de staging ne sont joignables que par un tunnel WireGuard installé sur l'hôte :
 - leurs enregistrements DNS pointent vers l'adresse du serveur dans le tunnel (adresse privée) ; aucun ne doit rester vers l'adresse publique, IPv6 compris (sinon le navigateur peut le préférer et recevoir un 403). Certaines box ou résolveurs filtrent les réponses DNS qui contiennent une adresse privée (protection contre le « DNS rebinding ») : ajouter alors une ligne `DNS =` dans la configuration WireGuard de l'appareil ;
 - nginx n'accepte que la plage du tunnel (`allow 10.8.0.0/24; deny all;`, valeur d'exemple). Docker publie les ports par DNAT, qui garde l'adresse source : nginx voit l'adresse de l'appareil dans le tunnel ;
+- les applications du staging ne publient leurs ports que sur `127.0.0.1` (`"127.0.0.1:<port>:80"`) : publiés sur toutes les interfaces, ils seraient joignables par l'adresse publique sans passer par nginx ;
 - côté appareil, `AllowedIPs` se limite à l'adresse du serveur dans le tunnel : le reste de la navigation ne passe pas par le VPN.
 
 Une adresse privée ne permet pas la validation par HTTP : le staging a son propre certificat (`staging.projet.tld`), validé par DNS. Exemple avec le plugin OVH de certbot (image `certbot/dns-ovh`), et une clé d'API OVH avec les droits que demande le plugin (voir sa documentation) dans `ovh.ini` (permissions 600, jamais commité) :
