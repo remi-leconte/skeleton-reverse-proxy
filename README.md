@@ -34,4 +34,4 @@ docker compose exec certbot certbot renew --dry-run
 
 En venant d'une configuration où le certificat `projet.tld` couvrait aussi le staging, le refaire sur les seuls noms de production, par le dossier servi par nginx, qui occupe déjà le port 80 (`docker compose run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot --cert-name projet.tld -d projet.tld -d www.projet.tld -d api.projet.tld`, puis recharger nginx) : sinon son renouvellement par HTTP échoue, les noms du staging pointant vers une adresse privée, injoignable pour la validation par HTTP.
 
-Avec un autre hébergeur DNS, prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`).
+Avec un autre hébergeur DNS, prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`), et changer aussi le fichier d'identifiants monté dans `compose.yml` et ignoré par `.gitignore`, ainsi que les options `--dns-<hébergeur>` de la commande.
