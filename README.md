@@ -1,7 +1,9 @@
 # skeleton-reverse-proxy
 Exemple d'un reverse proxy avec nginx qui gère les redirections vers une url de front et une url de back dans un environnement de production et un environnement de staging.
 
-`projet.tld` et le préfixe des conteneurs `projet_` sont à remplacer par le domaine et le nom du projet. Le réseau Docker `global_proxy_network`, commun au proxy et aux applications, est créé avant le premier démarrage : `docker network create global_proxy_network`.
+`projet.tld` et le préfixe des conteneurs `projet_` sont à remplacer par le domaine et le nom du projet. Avant le premier démarrage :
+- créer le réseau Docker `global_proxy_network`, commun au proxy et aux applications : `docker network create global_proxy_network` ;
+- créer `ovh.ini` (staging, ci-dessous) avec les permissions 600 : sinon Docker crée à sa place un dossier `ovh.ini` appartenant à root, à supprimer avant de créer le fichier.
 
 ## Production
 Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld` et `api.projet.tld`, validé par HTTP (dossier `certbot/www`, servi par nginx). Le conteneur `certbot` le renouvelle toutes les 12 h, et nginx relit ses certificats toutes les 6 h (`command:` du service `reverse-proxy`), sans quoi il garderait l'ancien jusqu'à son redémarrage.
@@ -27,5 +29,7 @@ Premier certificat, puis vérification du renouvellement :
 docker compose run --rm --entrypoint certbot certbot certonly --dns-ovh --dns-ovh-credentials /ovh.ini --cert-name staging.projet.tld -d staging.projet.tld -d api-staging.projet.tld
 docker compose exec certbot certbot renew --dry-run
 ```
+
+En venant d'une configuration où le certificat `projet.tld` couvrait aussi le staging, le refaire sur les seuls noms de production (`--cert-name projet.tld` avec leurs seuls `-d`) : sinon son renouvellement par HTTP échoue, les noms du staging n'étant plus servis sur le port 80.
 
 Avec un autre hébergeur DNS, prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`).
