@@ -1,0 +1,27 @@
+name: Relecture
+
+# Relecture IA de chaque PR vers main, par le relecteur commun du workspace : check « Relecture / Relecture IA »
+on:
+  pull_request:
+    branches:
+      - main
+    # Pas `edited` : chaque modification du titre lancerait un run, et un job sauté remplacerait un verdict rouge par
+    # un check réussi. Une PR ne change donc jamais de cible : on la ferme et on en ouvre une nouvelle
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+# Pas de concurrency : le relecteur commun déclare la sienne, qu'un groupe identique ici bloquerait
+jobs:
+  relecture:
+    name: Relecture
+    # Toujours main : une branche du workspace ferait relire cette PR par des règles qu'aucune PR n'a validées
+    uses: remi-leconte/dramatoons-workspace/.github/workflows/relecture.yml@main
+    # Droits maximaux des jobs du relecteur commun, qui les réduit job par job
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+    # Le seul secret dont il a besoin, plutôt que tous ceux du dépôt (secrets: inherit)
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
