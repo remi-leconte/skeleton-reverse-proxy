@@ -4,7 +4,7 @@ Exemple d'un reverse proxy avec nginx qui gère les redirections vers une url de
 `projet.tld` et le préfixe des conteneurs `projet_` sont à remplacer par le domaine et le nom du projet. Le réseau Docker `global_proxy_network`, commun au proxy et aux applications, est créé avant le premier démarrage : `docker network create global_proxy_network`.
 
 ## Production
-Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld` et `api.projet.tld`, validé par HTTP (dossier `certbot/www`, servi par nginx). Le conteneur `certbot` le renouvelle toutes les 12 h.
+Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld` et `api.projet.tld`, validé par HTTP (dossier `certbot/www`, servi par nginx). Le conteneur `certbot` le renouvelle toutes les 12 h, et nginx relit ses certificats toutes les 6 h (`command:` du service `reverse-proxy`), sans quoi il garderait l'ancien jusqu'à son redémarrage.
 
 ## Staging : réservé à un VPN
 Les URL du front et de l'api en environnement de staging ne sont joignables que par un tunnel WireGuard installé sur l'hôte :
