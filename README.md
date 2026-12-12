@@ -11,7 +11,7 @@ Ouverte à tous. Un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld
 
 ## Staging : réservé à un VPN
 Les URL du front et de l'api en environnement de staging ne sont joignables que par un tunnel WireGuard installé sur l'hôte :
-- leurs enregistrements DNS pointent vers l'adresse du serveur dans le tunnel (adresse privée), et non vers son adresse publique ;
+- leurs enregistrements DNS pointent vers l'adresse du serveur dans le tunnel (adresse privée) ; aucun ne doit rester vers l'adresse publique, IPv6 compris (sinon le navigateur peut le préférer et recevoir un 403). Certaines box ou résolveurs filtrent les réponses DNS qui contiennent une adresse privée (protection contre le « DNS rebinding ») : ajouter alors une ligne `DNS =` dans la configuration WireGuard de l'appareil ;
 - nginx n'accepte que la plage du tunnel (`allow 10.8.0.0/24; deny all;`, valeur d'exemple). Docker publie les ports par DNAT, qui garde l'adresse source : nginx voit l'adresse de l'appareil dans le tunnel ;
 - côté appareil, `AllowedIPs` se limite à l'adresse du serveur dans le tunnel : le reste de la navigation ne passe pas par le VPN.
 
