@@ -14,7 +14,7 @@ Les URL du front et de l'api en environnement de staging ne sont joignables que 
 - nginx n'accepte que la plage du tunnel (`allow 10.8.0.0/24; deny all;`, valeur d'exemple). Docker publie les ports par DNAT, qui garde l'adresse source : nginx voit l'adresse de l'appareil dans le tunnel ;
 - côté appareil, `AllowedIPs` se limite à l'adresse du serveur dans le tunnel : le reste de la navigation ne passe pas par le VPN.
 
-Une adresse privée ne permet pas la validation par HTTP : le staging a son propre certificat (`staging.projet.tld`), validé par DNS. Exemple avec le plugin OVH de certbot (image `certbot/dns-ovh`), et une clé d'API OVH limitée à la zone du domaine dans `ovh.ini` (permissions 600, jamais commité) :
+Une adresse privée ne permet pas la validation par HTTP : le staging a son propre certificat (`staging.projet.tld`), validé par DNS. Exemple avec le plugin OVH de certbot (image `certbot/dns-ovh`), et une clé d'API OVH avec les droits que demande le plugin (voir sa documentation) dans `ovh.ini` (permissions 600, jamais commité) :
 
 ```ini
 dns_ovh_endpoint = ovh-eu
