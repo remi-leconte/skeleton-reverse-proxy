@@ -8,7 +8,7 @@ Modèle d'un reverse proxy nginx, en Docker, placé devant les applications d'un
 Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des conteneurs `projet_`, la plage du tunnel `10.8.0.0/24`, et l'hébergeur DNS OVH (voir « Autre hébergeur DNS »).
 
 ## Installation sur un serveur neuf
-Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse publique du serveur, ceux de la recette vers son adresse dans le tunnel.
+Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
 
 1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
 2. Créer le réseau commun au proxy et aux applications : `docker network create global_proxy_network`.
@@ -53,7 +53,7 @@ Après une modification de `nginx.conf` : `docker compose exec reverse-proxy ngi
 ## Recette réservée à un VPN
 Les noms de la recette ne sont joignables que par un tunnel WireGuard installé sur l'hôte (documentation de WireGuard, `wg-quick`) : une interface avec une adresse privée, un port UDP ouvert dans le pare-feu, un pair par appareil autorisé.
 - Leurs enregistrements DNS pointent vers l'adresse du serveur dans le tunnel (adresse privée) ; aucun ne doit rester vers l'adresse publique, IPv6 compris (sinon le navigateur peut le préférer et recevoir un 403). Certaines box ou résolveurs filtrent les réponses DNS qui contiennent une adresse privée (protection contre le « DNS rebinding ») : ajouter alors une ligne `DNS =` dans la configuration WireGuard de l'appareil, avec un résolveur public qui ne les filtre pas (joint hors du tunnel, pas l'adresse du serveur dans le tunnel, où aucun résolveur n'écoute).
-- nginx n'accepte que la plage du tunnel (`allow 10.8.0.0/24; deny all;`). Docker publie les ports par DNAT, qui garde l'adresse source : nginx voit l'adresse de l'appareil dans le tunnel.
+- nginx n'accepte que la plage du tunnel (`allow 10.8.0.0/24; deny all;`). Docker publie les ports en IPv4 par DNAT, qui garde l'adresse source : nginx voit l'adresse de l'appareil dans le tunnel.
 - Côté appareil, `AllowedIPs` se limite à l'adresse du serveur dans le tunnel : le reste de la navigation ne passe pas par le VPN.
 
 ### Certificat de la recette
@@ -80,7 +80,7 @@ Prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`), et changer
 ## Ce que le proxy garantit aux applications
 Les applications écoutent en HTTP sur le port 80 de `global_proxy_network`, et comptent sur le proxy pour :
 - **HTTPS** : le chiffrement s'arrête au proxy ; `X-Forwarded-Proto` donne le protocole d'origine (`https`) à une application qui fabrique des adresses absolues ou des cookies sécurisés ;
-- **l'adresse du visiteur** : `X-Real-IP`, et `X-Forwarded-For`, auquel le proxy ajoute en dernier l'adresse qu'il voit. Les valeurs précédentes viennent du visiteur et peuvent être inventées : l'application ne fait confiance qu'au proxy (sa plage d'adresses Docker) et ne lit que la dernière valeur. Exemple pour un nginx d'application : `set_real_ip_from <plage du réseau Docker>; real_ip_header X-Forwarded-For; real_ip_recursive off;`. Journaux, limitation du nombre d'essais ou blocage d'adresses en dépendent ;
+- **l'adresse du visiteur** : `X-Real-IP`, et `X-Forwarded-For`, auquel le proxy ajoute en dernier l'adresse qu'il voit. Les valeurs précédentes viennent du visiteur et peuvent être inventées : l'application ne fait confiance qu'au proxy (sa plage d'adresses Docker) et ne lit que la dernière valeur. Exemple pour un nginx d'application : `set_real_ip_from <plage du réseau Docker>; real_ip_header X-Forwarded-For; real_ip_recursive off;`. Journaux, limitation du nombre d'essais ou blocage d'adresses en dépendent. Cette adresse n'est juste qu'en IPv4 : `global_proxy_network` étant créé sans IPv6, Docker relaie une connexion IPv6 par son propre proxy, et nginx verrait l'adresse de la passerelle Docker pour tous les visiteurs en IPv6. D'où l'absence d'enregistrement AAAA pour les noms servis ; servir en IPv6 demanderait un réseau Docker en IPv6, hors de ce modèle ;
 - **le nom demandé**, transmis dans `Host` ;
 - **seul point d'entrée** : une application ne publie pas de port, ou seulement sur `127.0.0.1` (`"127.0.0.1:<port>:80"`, par exemple pour un contrôle local après un déploiement). Publié sur toutes les interfaces, un port serait joignable par l'adresse publique sans passer par le proxy : sans HTTPS, et sans la restriction de la recette.
 
