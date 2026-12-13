@@ -33,7 +33,7 @@ Essai sans application, avec un conteneur jetable au nom attendu :
 docker run -d --rm --name projet_front_prod-front-1 --network global_proxy_network nginx:alpine
 ```
 
-`https://projet.tld` affiche alors la page d'accueil de nginx ; les autres noms répondent 502. Arrêter l'essai : `docker stop projet_front_prod-front-1`.
+`https://projet.tld` affiche alors la page d'accueil de nginx ; l'API de production répond 502, comme la recette depuis un appareil du tunnel (403 depuis ailleurs). Arrêter l'essai : `docker stop projet_front_prod-front-1`.
 
 Après une modification de `nginx.conf` : `docker compose exec reverse-proxy nginx -t && docker compose exec reverse-proxy nginx -s reload`.
 
