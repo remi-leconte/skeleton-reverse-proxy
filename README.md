@@ -8,7 +8,7 @@ Modèle d'un reverse proxy nginx, en Docker, placé devant les applications d'un
 Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des conteneurs `projet_`, la plage du tunnel `10.8.0.0/24`, et l'hébergeur DNS OVH (voir « Autre hébergeur DNS »).
 
 ## Installation sur un serveur neuf
-Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, et les enregistrements DNS : les noms de production vers l'adresse publique du serveur, ceux de la recette vers son adresse dans le tunnel (« Recette réservée à un VPN »).
+Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse publique du serveur, ceux de la recette vers son adresse dans le tunnel.
 
 1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
 2. Créer le réseau commun au proxy et aux applications : `docker network create global_proxy_network`.
