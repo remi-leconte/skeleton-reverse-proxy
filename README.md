@@ -25,7 +25,7 @@ Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGua
    docker compose exec certbot certbot reconfigure --cert-name projet.tld --webroot -w /var/www/certbot
    docker compose exec certbot certbot renew --dry-run
    ```
-7. Lancer les applications sur `global_proxy_network`, avant ou après le proxy : nginx cherche chaque application à chaque requête (`resolver` de `nginx.conf`), et répond 502 pour celle qui n'est pas lancée, sans bloquer les autres.
+7. Lancer les applications sur `global_proxy_network`, avant ou après le proxy : nginx cherche chaque application à chaque requête (`resolver` de `nginx.conf`), et répond 502 pour celle qui n'est pas lancée, sans bloquer les autres. Il garde chaque réponse du DNS 10 s (`valid=10s`), même « nom introuvable » : une application lancée ou recréée (déploiement) peut encore recevoir des 502 pendant 10 s au plus après être prête.
 
 Essai sans application, avec un conteneur jetable au nom attendu :
 
