@@ -10,7 +10,7 @@ Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des c
 ## Installation sur un serveur neuf
 Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
 
-1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
+1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. `nginx.conf` impose HTTPS aux navigateurs pour un an, ce qui ne se retire pas d'un coup : lire « HTTPS imposé au navigateur (HSTS) » avant de démarrer. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
 2. Créer le réseau commun au proxy et aux applications : `docker network create global_proxy_network`.
 3. Créer `ovh.ini` (« Certificat de la recette ») avec les permissions 600, avant toute commande `docker compose` : sinon Docker crée à sa place un dossier `ovh.ini` appartenant à root, à supprimer avant de créer le fichier.
 4. Obtenir les deux certificats avant de démarrer nginx, qui refuse de démarrer s'il en manque un, production comprise :
@@ -80,9 +80,21 @@ Prendre l'image du plugin correspondant (`certbot/dns-<hébergeur>`), et changer
 ## Ce que le proxy garantit aux applications
 Les applications écoutent en HTTP sur le port 80 de `global_proxy_network`, et comptent sur le proxy pour :
 - **HTTPS** : le chiffrement s'arrête au proxy ; `X-Forwarded-Proto` donne le protocole d'origine (`https`) à une application qui fabrique des adresses absolues ou des cookies sécurisés ;
+- **HTTPS imposé au navigateur** (HSTS) : chaque site répond avec `Strict-Transport-Security`, et retire celui qu'enverrait une application : seule la durée du proxy compte (« HTTPS imposé au navigateur (HSTS) ») ;
 - **l'adresse du visiteur** : `X-Real-IP`, et `X-Forwarded-For`, auquel le proxy ajoute en dernier l'adresse qu'il voit. Les valeurs précédentes viennent du visiteur et peuvent être inventées : l'application ne fait confiance qu'au proxy (sa plage d'adresses Docker) et ne lit que la dernière valeur. Exemple pour un nginx d'application : `set_real_ip_from <plage du réseau Docker>; real_ip_header X-Forwarded-For; real_ip_recursive off;`. Journaux, limitation du nombre d'essais ou blocage d'adresses en dépendent. Cette adresse n'est juste qu'en IPv4 : `global_proxy_network` étant créé sans IPv6, Docker relaie une connexion IPv6 par son propre proxy, et nginx verrait l'adresse de la passerelle Docker pour tous les visiteurs en IPv6. D'où l'absence d'enregistrement AAAA pour les noms servis ; servir en IPv6 demanderait un réseau Docker en IPv6, hors de ce modèle ;
 - **le nom demandé**, transmis dans `Host` ;
 - **seul point d'entrée** : une application ne publie pas de port, ou seulement sur `127.0.0.1` (`"127.0.0.1:<port>:80"`, par exemple pour un contrôle local après un déploiement). Publié sur toutes les interfaces, un port serait joignable par l'adresse publique sans passer par le proxy : sans HTTPS, et sans la restriction de la recette.
+
+La version de nginx n'est pas annoncée (`server_tokens off`) : le proxy écrit lui-même l'en-tête `Server`, et remplace celui des applications. Il transmet en revanche leurs pages d'erreur telles quelles : une application servie par nginx a besoin du même réglage pour ne pas y écrire sa version.
+
+## HTTPS imposé au navigateur (HSTS)
+`Strict-Transport-Security: max-age=31536000; includeSubDomains` dit au navigateur de n'utiliser que HTTPS pour le nom visité et tous ses sous-domaines, pendant un an à partir de sa dernière visite. Une adresse tapée sans `https://` ne part alors plus en clair, où quelqu'un sur le même réseau pourrait l'intercepter. Restent exposées la première visite d'un nom qu'aucun domaine parent déjà visité ne couvre (une visite de `www.projet.tld` ne protège pas `projet.tld`), et une visite faite après la fin de la durée. L'en-tête n'est pas envoyé sur le port 80, où la [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797#section-7.2) l'interdit.
+
+- **Avant de l'activer** : tous les sous-domaines du domaine, même ceux que ce proxy ne sert pas, doivent répondre en HTTPS ; un sous-domaine en HTTP seulement deviendrait injoignable pour les visiteurs déjà venus.
+- **Sur un domaine déjà ouvert au public** : commencer par une durée courte (`max-age=604800`, une semaine), et ne passer à un an qu'une fois cette durée écoulée sans problème.
+- **Certificat expiré ou invalide** : le navigateur ne propose plus de passer outre son avertissement. Le site est fermé aux visiteurs déjà venus jusqu'au retour d'un certificat valide.
+- **Retrait** : supprimer la ligne ne suffit pas, chaque navigateur garde la consigne jusqu'à la fin de sa durée. Envoyer `max-age=0`, qui l'efface à la visite suivante en HTTPS.
+- **Pas de `preload`** : l'inscription dans la liste intégrée aux navigateurs couvrirait aussi la première visite, mais en sortir prend des mois, et [hstspreload.org](https://hstspreload.org/), qui tient cette liste, la déconseille.
 
 ## Versions
 Les images sont épinglées dans `compose.yml` (`nginx:<version>-alpine<version>`, `certbot/dns-ovh:v<version>`), pour qu'un redémarrage ne change pas de version à l'improviste. Elles se mettent à jour à la main : lire les notes de version, changer l'étiquette dans `compose.yml`, puis `docker compose pull && docker compose up -d`, et vérifier `docker compose exec certbot certbot renew --dry-run` et l'ouverture des sites.
