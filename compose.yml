@@ -24,9 +24,9 @@ services:
       - certbot_logs:/var/log/letsencrypt
       - certbot_lib:/var/lib/letsencrypt
       - ./certbot/www:/var/www/certbot
+      - ./cli.ini:/etc/letsencrypt/cli.ini:ro
       - ./ovh.ini:/ovh.ini:ro
-    # certbot garde ses journaux dans des fichiers, un par passage (1 000 par défaut, plus d'un an) : 200 font 100 jours
-    entrypoint: "/bin/sh -c 'trap exit TERM; while true; do certbot renew --max-log-backups 200; sleep 12h & wait $${!}; done;'"
+    entrypoint: "/bin/sh -c 'trap exit TERM; while true; do certbot renew; sleep 12h & wait $${!}; done;'"
     networks:
       - global_proxy_network
 
