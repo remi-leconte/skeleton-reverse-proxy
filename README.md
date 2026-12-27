@@ -8,7 +8,7 @@ Modèle d'un reverse proxy nginx, en Docker, placé devant les applications d'un
 Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des conteneurs `projet_`, la plage du tunnel `10.8.0.0/24`, et l'hébergeur DNS OVH (voir « Autre hébergeur DNS »).
 
 ## Installation sur un serveur neuf
-Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
+Prérequis : Docker avec Compose et des journaux limités (« Journaux »), les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
 
 1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. `nginx.conf` impose HTTPS aux navigateurs pour un an, ce qui ne se retire pas d'un coup : lire « HTTPS imposé au navigateur (HSTS) » avant de démarrer. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
 2. Créer le réseau commun au proxy et aux applications : `docker network create global_proxy_network`.
@@ -86,6 +86,12 @@ Les applications écoutent en HTTP sur le port 80 de `global_proxy_network`, et 
 - **seul point d'entrée** : une application ne publie pas de port, ou seulement sur `127.0.0.1` (`"127.0.0.1:<port>:80"`, par exemple pour un contrôle local après un déploiement). Publié sur toutes les interfaces, un port serait joignable par l'adresse publique sans passer par le proxy : sans HTTPS, et sans la restriction de la recette.
 
 La version de nginx n'est pas annoncée (`server_tokens off`) : le proxy écrit lui-même l'en-tête `Server`, et remplace celui des applications. Il transmet en revanche leurs pages d'erreur telles quelles : une application servie par nginx a besoin du même réglage pour ne pas y écrire sa version.
+
+## Journaux
+Le proxy est le seul endroit où noter les accès : il voit l'adresse du visiteur et tous les sites. Couper le journal des accès de chaque application (`access_log off;` pour un nginx) évite de noter une visite plusieurs fois.
+- **Accès**, sur la sortie du conteneur : adresse du visiteur, date, site, méthode et page, réponse, taille, navigateur. Les paramètres de l'adresse (après le `?`) et la page d'origine (`Referer`) n'y sont pas : ils peuvent contenir un code secret ou une recherche.
+- **Erreurs**, sur la sortie d'erreur du conteneur (réglage de l'image nginx) : leur format ne se règle pas, et une erreur recopie l'adresse complète de la page et la page d'origine, paramètres compris. Un code secret ne devrait donc pas être placé dans les paramètres d'une adresse.
+- **Taille et durée** : à limiter sur le serveur. Le pilote de journaux par défaut de Docker (`json-file`) ne fixe aucune limite et peut remplir le disque ; `local` limite la taille, `journald` confie les journaux à `systemd-journald`, qui limite la taille et la durée ([documentation de Docker](https://docs.docker.com/engine/logging/configure/)). Un conteneur garde le pilote en place à sa création : le régler avant de créer les conteneurs, sinon les recréer.
 
 ## HTTPS imposé au navigateur (HSTS)
 `Strict-Transport-Security: max-age=31536000; includeSubDomains` dit au navigateur de n'utiliser que HTTPS pour le nom visité et tous ses sous-domaines, pendant un an à partir de sa dernière visite. Une adresse tapée sans `https://` ne part alors plus en clair, où quelqu'un sur le même réseau pourrait l'intercepter. Restent exposées la première visite d'un nom qu'aucun domaine parent déjà visité ne couvre (une visite de `www.projet.tld` ne protège pas `projet.tld`), et une visite faite après la fin de la durée. L'en-tête n'est pas envoyé sur le port 80, où la [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797#section-7.2) l'interdit.
