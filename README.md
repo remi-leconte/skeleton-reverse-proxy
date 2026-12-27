@@ -3,14 +3,17 @@ Modèle d'un reverse proxy nginx, en Docker, placé devant les applications d'un
 - toutes les visites passent en HTTPS (le port 80 ne sert qu'à rediriger et à valider les certificats) ;
 - quatre sites, chacun vers son application : le front et l'API de production (`projet.tld` et `www.projet.tld`, `api.projet.tld`), ouverts à tous, et ceux de la recette (`staging.projet.tld`, `api-staging.projet.tld`), réservés aux appareils reliés au serveur par un VPN ;
 - l'adresse du visiteur est transmise aux applications ;
+- les accès à tous les sites sont notés par le proxy seul, sans les paramètres de l'adresse ni la page d'origine (« Journaux ») ;
 - les certificats Let's Encrypt sont obtenus et renouvelés par un conteneur certbot.
 
 Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des conteneurs `projet_`, la plage du tunnel `10.8.0.0/24`, et l'hébergeur DNS OVH (voir « Autre hébergeur DNS »).
 
 ## Installation sur un serveur neuf
-Prérequis : Docker avec Compose, les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
+Prérequis : Docker avec Compose et des journaux limités (« Journaux »), les ports 80 et 443 ouverts, le tunnel WireGuard installé avec ses appareils autorisés (« Recette réservée à un VPN »), et les enregistrements DNS : les noms de production vers l'adresse IPv4 publique du serveur, sans enregistrement AAAA (« Ce que le proxy garantit aux applications »), ceux de la recette vers son adresse dans le tunnel.
 
-1. Copier `compose.yml` et `nginx.conf` dans un dossier du serveur, et y remplacer les valeurs d'exemple. `nginx.conf` impose HTTPS aux navigateurs pour un an, ce qui ne se retire pas d'un coup : lire « HTTPS imposé au navigateur (HSTS) » avant de démarrer. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
+1. Copier `compose.yml`, `nginx.conf` et `cli.ini` (réglages de certbot) dans un dossier du serveur, et y remplacer les valeurs d'exemple. `nginx.conf` impose HTTPS aux navigateurs pour un an, ce qui ne se retire pas d'un coup : lire « HTTPS imposé au navigateur (HSTS) » avant de démarrer. Les noms des conteneurs (`projet_front_prod-front-1`…) sont ceux que Docker Compose donne aux applications (`<projet>-<service>-1`).
+
+   Sur une installation existante aussi, `cli.ini` doit être en place avant toute commande `docker compose` : sinon Docker crée à sa place un dossier `cli.ini` appartenant à root, et toutes les commandes certbot échouent, renouvellements compris. Supprimer alors ce dossier, copier le fichier et recréer le conteneur (`docker compose up -d --force-recreate certbot`).
 2. Créer le réseau commun au proxy et aux applications : `docker network create global_proxy_network`.
 3. Créer `ovh.ini` (« Certificat de la recette ») avec les permissions 600, avant toute commande `docker compose` : sinon Docker crée à sa place un dossier `ovh.ini` appartenant à root, à supprimer avant de créer le fichier.
 4. Obtenir les deux certificats avant de démarrer nginx, qui refuse de démarrer s'il en manque un, production comprise :
@@ -40,7 +43,7 @@ Après une modification de `nginx.conf` : `docker compose exec reverse-proxy ngi
 ## Certificats
 - **Production** : un certificat `projet.tld` couvre `projet.tld`, `www.projet.tld` et `api.projet.tld`, validé par HTTP (dossier `certbot/www`, servi par nginx).
 - **Recette** : un certificat `staging.projet.tld` couvre `staging.projet.tld` et `api-staging.projet.tld`, validé par DNS (« Certificat de la recette »).
-- **Renouvellement** : le conteneur `certbot` lance `certbot renew` toutes les 12 h, chaque certificat avec sa méthode de validation. nginx relit ses certificats toutes les 6 h (`command:` du service `reverse-proxy`), sans quoi il garderait l'ancien jusqu'à son redémarrage.
+- **Renouvellement** : le conteneur `certbot` lance `certbot renew` toutes les 12 h (limite de ses journaux : « Journaux »), chaque certificat avec sa méthode de validation. nginx relit ses certificats toutes les 6 h (`command:` du service `reverse-proxy`), sans quoi il garderait l'ancien jusqu'à son redémarrage.
 
 ### Ajouter un domaine
 1. Créer son enregistrement DNS : l'adresse publique pour un nom ouvert à tous, l'adresse dans le tunnel pour un nom de recette.
@@ -86,6 +89,13 @@ Les applications écoutent en HTTP sur le port 80 de `global_proxy_network`, et 
 - **seul point d'entrée** : une application ne publie pas de port, ou seulement sur `127.0.0.1` (`"127.0.0.1:<port>:80"`, par exemple pour un contrôle local après un déploiement). Publié sur toutes les interfaces, un port serait joignable par l'adresse publique sans passer par le proxy : sans HTTPS, et sans la restriction de la recette.
 
 La version de nginx n'est pas annoncée (`server_tokens off`) : le proxy écrit lui-même l'en-tête `Server`, et remplace celui des applications. Il transmet en revanche leurs pages d'erreur telles quelles : une application servie par nginx a besoin du même réglage pour ne pas y écrire sa version.
+
+## Journaux
+Le proxy est le seul endroit où noter les accès : il voit l'adresse du visiteur et tous les sites. Couper le journal des accès de chaque application (`access_log off;` pour un nginx) évite de noter une visite plusieurs fois.
+- **Accès**, sur la sortie du conteneur : adresse du visiteur, date, site, méthode et page, réponse, taille, navigateur. Les paramètres de l'adresse (après le `?`) et la page d'origine (`Referer`) n'y sont pas : ils peuvent contenir un code secret ou une recherche. La page est notée telle que reçue (`$request_uri`), et non décodée et simplifiée par nginx (`$uri`), pour qu'une tentative d'attaque reste reconnaissable. Une requête mal formée, que nginx refuse aussitôt (400), est notée sans sa page.
+- **Erreurs**, sur la sortie d'erreur du conteneur (réglage de l'image nginx) : leur format ne se règle pas, et une erreur recopie l'adresse complète de la page et la page d'origine, paramètres compris. Une application ne devrait donc mettre aucun code secret dans une adresse envoyée au serveur : dans les paramètres, il serait noté avec les erreurs ; dans le chemin, avec les accès et les erreurs.
+- **Taille et durée** : à limiter sur le serveur. Le pilote de journaux par défaut de Docker (`json-file`) ne fixe aucune limite et peut remplir le disque ; `local` limite la taille, `journald` confie les journaux à `systemd-journald`, qui limite la taille et la durée ([documentation de Docker](https://docs.docker.com/engine/logging/configure/)). Un conteneur garde le pilote en place à sa création : le régler avant de créer les conteneurs, sinon les recréer.
+- **certbot** : le détail de ses commandes est dans des fichiers du volume `certbot_logs`, que le pilote de Docker ne limite pas. Ils ne contiennent aucune donnée de visiteur. Un fichier s'ajoute à chaque commande, lancée par la boucle ou à la main, et `cli.ini` en garde 200, soit environ 100 jours (`max-log-backups`), au lieu de 1 000 par défaut, plus d'un an. Ce réglage n'efface pas les fichiers au-delà de ce nombre laissés par une limite plus haute : les supprimer une fois à la main.
 
 ## HTTPS imposé au navigateur (HSTS)
 `Strict-Transport-Security: max-age=31536000; includeSubDomains` dit au navigateur de n'utiliser que HTTPS pour le nom visité et tous ses sous-domaines, pendant un an à partir de sa dernière visite. Une adresse tapée sans `https://` ne part alors plus en clair, où quelqu'un sur le même réseau pourrait l'intercepter. Restent exposées la première visite d'un nom qu'aucun domaine parent déjà visité ne couvre (une visite de `www.projet.tld` ne protège pas `projet.tld`), et une visite faite après la fin de la durée. L'en-tête n'est pas envoyé sur le port 80, où la [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797#section-7.2) l'interdit.
