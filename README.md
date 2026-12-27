@@ -3,6 +3,7 @@ Modèle d'un reverse proxy nginx, en Docker, placé devant les applications d'un
 - toutes les visites passent en HTTPS (le port 80 ne sert qu'à rediriger et à valider les certificats) ;
 - quatre sites, chacun vers son application : le front et l'API de production (`projet.tld` et `www.projet.tld`, `api.projet.tld`), ouverts à tous, et ceux de la recette (`staging.projet.tld`, `api-staging.projet.tld`), réservés aux appareils reliés au serveur par un VPN ;
 - l'adresse du visiteur est transmise aux applications ;
+- les accès à tous les sites sont notés par le proxy seul, sans les paramètres de l'adresse ni la page d'origine (« Journaux ») ;
 - les certificats Let's Encrypt sont obtenus et renouvelés par un conteneur certbot.
 
 Toutes les valeurs sont des exemples : `projet.tld` (domaine), le préfixe des conteneurs `projet_`, la plage du tunnel `10.8.0.0/24`, et l'hébergeur DNS OVH (voir « Autre hébergeur DNS »).
