@@ -107,4 +107,17 @@ Le proxy est le seul endroit où noter les accès : il voit l'adresse du visiteu
 - **Pas de `preload`** : l'inscription dans la liste intégrée aux navigateurs couvrirait aussi la première visite, mais en sortir prend des mois, et [hstspreload.org](https://hstspreload.org/), qui tient cette liste, la déconseille.
 
 ## Versions
-Les images sont épinglées dans `compose.yml` (`nginx:<version>-alpine<version>`, `certbot/dns-ovh:v<version>`), pour qu'un redémarrage ne change pas de version à l'improviste. Elles se mettent à jour à la main : lire les notes de version, changer l'étiquette dans `compose.yml`, puis `docker compose pull && docker compose up -d`, et vérifier `docker compose exec certbot certbot renew --dry-run` et l'ouverture des sites.
+Les images sont épinglées dans `compose.yml` (`nginx:<version>-alpine<version>`, `certbot/dns-ovh:v<version>`), pour qu'un redémarrage ne change pas de version à l'improviste. Elles se mettent à jour à la main, dans le dossier du proxy :
+1. Lire les notes de version ([nginx](https://nginx.org/en/CHANGES), [certbot](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md)) et les [failles de nginx](https://nginx.org/en/security_advisories.html).
+2. Garder l'ancien fichier (`cp compose.yml compose.yml.avant`), puis changer seulement les étiquettes dans `compose.yml`.
+3. Télécharger les images, puis contrôler `nginx.conf` et un renouvellement à blanc avec les nouvelles, pendant que les anciennes tournent encore :
+   ```sh
+   docker compose pull
+   docker compose run --rm --no-deps reverse-proxy nginx -t
+   docker compose run --rm --entrypoint certbot certbot renew --dry-run
+   ```
+   En cas d'erreur, remettre l'ancien fichier (`mv compose.yml.avant compose.yml`) : rien n'a été remplacé.
+4. Remplacer les conteneurs : `docker compose up -d`. Tous les sites sont coupés quelques secondes.
+5. Vérifier `docker compose exec reverse-proxy nginx -v`, `docker compose exec certbot certbot renew --dry-run` (cette fois par le nouveau nginx, qui sert la validation du certificat de production) et l'ouverture des sites. Supprimer `compose.yml.avant` une fois toutes les vérifications réussies.
+
+Retour arrière après l'étape 4 : `mv compose.yml.avant compose.yml && docker compose up -d`.

@@ -1,6 +1,6 @@
 services:
   reverse-proxy:
-    image: nginx:1.31.3-alpine3.24
+    image: nginx:1.31.11-alpine3.24
     # nginx ne relit pas seul les certificats renouvelés par certbot : rechargement toutes les 6 h
     command: /bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & exec nginx -g "daemon off;"'
     container_name: reverse_proxy
@@ -16,7 +16,7 @@ services:
       - global_proxy_network
 
   certbot:
-    image: certbot/dns-ovh:v5.11.0
+    image: certbot/dns-ovh:v5.12.1
     container_name: certbot
     restart: unless-stopped
     volumes:
